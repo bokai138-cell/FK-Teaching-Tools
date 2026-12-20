@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>FK教學工具包</title>
+<meta name="claude:search" content="FK教學工具包（FK Teaching Tools），一頁三個分頁。計時：可改標題，正數或倒數，倒數時提醒響短鈴、時間到響長鈴，鈴聲有電鈴、櫃台鈴、木魚、引磬。抽座號：輸入範圍、排除號碼與抽取數量。隨機亂數：把範圍內的號碼打亂排出順序，加上標題後複製。黑底金字。Classroom timer, random student picker, random order generator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#000;--ink:#f2c14e;--soft:#cfa953;--line:#6b5626;--btn:#7B90D2}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;cursor:pointer;touch-action:manipulation}
+button:disabled,input:disabled{opacity:.45;cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+[hidden]{display:none!important}
+header{padding:12px max(4vw,16px) 0;font-size:18px}header span{color:var(--soft);font-size:15px;margin-left:6px}
+nav{display:flex;gap:8px;padding:10px max(4vw,16px);border-bottom:1px solid var(--line)}
+nav button{background:transparent;color:var(--ink);border-color:var(--line);flex:0 1 auto;padding:6px 16px}
+nav button[aria-selected=true]{background:var(--ink);color:#000;border-color:var(--ink)}
+@media(max-width:600px){nav button{flex:1;padding:6px 8px;font-size:16px}}
+</style>
+<header><b>FK教學工具包</b> <span>FK Teaching Tools</span></header>
+<nav role="tablist" aria-label="工具">
+  <button role="tab" id="t-timer" data-t="timer" aria-controls="p-timer" aria-selected="true">計時</button>
+  <button role="tab" id="t-seat" data-t="seat" aria-controls="p-seat" aria-selected="false">抽座號</button>
+  <button role="tab" id="t-order" data-t="order" aria-controls="p-order" aria-selected="false">隨機亂數</button>
+</nav>
+<div id="p-timer" role="tabpanel" aria-labelledby="t-timer">
+<style>
+#stage{--g:#000;--t:var(--ink);min-height:max(500px,76vh);background:var(--g);color:var(--t);display:flex;flex-direction:column;padding:18px max(4vw,16px) 22px;border-bottom:1px solid var(--line)}
+#stage[data-s=down]{--g:#C7802D;--t:#000}
+#stage[data-s=over]{--g:#994639;--t:#fff}
+#stage:fullscreen{min-height:100%;height:100%}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#stage h1{font-size:clamp(24px,3.2vw,40px);line-height:1.2;margin:0;flex:1;overflow-wrap:anywhere}
+button{border:2px solid transparent;background:var(--btn);color:#fff;border-radius:8px;padding:6px 16px;font-weight:700;font-size:18px}
+button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 2px #000}
+#stage button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.mid{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:12px 0}
+#clock{font:600 min(38vw,46vh,440px)/.95 "Barlow Condensed","Arial Narrow",Arial,sans-serif;white-space:nowrap}
+#clock.long{font-size:min(29vw,46vh,440px)}
+#clock span{display:inline-block;width:.56em;text-align:center}
+#clock .c{width:.25em}
+#say{font-size:clamp(20px,3.4vw,34px);font-weight:700;min-height:1.5em}
+.act{justify-content:center}
+#stage #go{font-size:22px;min-height:58px;padding:6px 44px}
+</style>
+<main id="stage" data-s="idle">
+  <div class="row"><h1 id="name">計時小工具</h1></div>
+  <div class="mid"><div id="clock" role="timer"></div><div id="say" aria-live="polite"></div></div>
+  <div class="row act">
+    <button id="less">−10s</button><button id="go">開始</button><button id="more">+10s</button>
+  </div>
+  <div class="row act" style="margin-top:12px">
+    <button id="dir"></button><button id="reset">歸零</button><button id="full">全螢幕</button>
+  </div>
+</main>
+
+<style>
+#set{max-width:1100px;margin:auto;padding:36px max(4vw,16px) 48px}
+.tool{max-width:1100px;margin:auto;padding:28px max(4vw,16px) 48px}
+#set h2,.tool h2{font-size:26px;line-height:1.2;margin:0 0 4px}
+#set p,.tool p{margin:0;color:var(--soft)}
+.grid{display:grid;gap:28px;margin:24px 0 30px}
+fieldset{border:0;border-top:3px solid var(--ink);margin:0;padding:0}
+legend{float:left;width:100%;font-weight:700;font-size:18px;padding:10px 0 6px}
+legend+*{clear:both}
+.pre{margin-left:14px}@media(max-width:780px){.pre{margin-left:0}}@media(max-width:600px){.pre button{padding:6px 10px;font-size:16px}}
+.f{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:52px}
+input[type=number],input[type=text],textarea,select{height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 10px}
+input[type=text]{width:min(100%,300px)}textarea{width:100%;max-width:520px;min-height:92px;padding:8px 10px;resize:vertical}
+input[type=number]{width:76px;font-size:20px;font-weight:600;text-align:center}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--btn)}
+input[type=range]{flex:1;accent-color:var(--btn);height:44px}
+label{white-space:nowrap;display:inline-flex;gap:8px;align-items:center}
+#set :focus-visible,.tool :focus-visible,nav :focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+#note{min-height:1.6em;font-weight:600;color:var(--ink)!important}
+kbd{font:600 15px/1 inherit;border:1px solid var(--line);border-radius:4px;padding:2px 8px;color:var(--ink)}
+</style>
+<section id="set">
+  <h2>調整標題、時間與鈴聲</h2>
+  <p>改了就會記在這台裝置的瀏覽器，下次打開直接用。</p>
+  <div class="grid">
+    <fieldset><legend>標題</legend>
+      <div class="f"><input type="text" id="title" maxlength="40" aria-label="標題" placeholder="計時小工具"><div class="f pre" id="tpre" role="group" aria-label="預設標題"></div></div>
+    </fieldset>
+    <fieldset><legend>每人報告時間</legend>
+      <div class="f"><label><input type="number" id="m" min="0" max="180" inputmode="numeric"> 分</label><label><input type="number" id="s" min="0" max="59" inputmode="numeric"> 秒</label><div class="f pre" id="presets" role="group" aria-label="預設報告時間"></div></div>
+      <div class="f"><label><input type="checkbox" id="ot"> 時間到後繼續計算超時</label></div>
+    </fieldset>
+    <fieldset><legend>提醒短鈴</legend>
+      <div class="f"><label><input type="checkbox" id="won"> 響短鈴，當時間剩下</label></div>
+      <div class="f"><label><input type="number" id="wm" min="0" max="179" inputmode="numeric"> 分</label><label><input type="number" id="ws" min="0" max="59" inputmode="numeric"> 秒</label><div class="f pre" id="wpre" role="group" aria-label="預設提醒時間"></div></div>
+    </fieldset>
+    <fieldset><legend>鈴聲</legend>
+      <div class="f"><label>種類 <select id="kind"><option value="bell">電鈴</option><option value="ding">櫃台鈴</option><option value="wood">木魚</option><option value="qing">引磬</option></select></label>
+      <label>長鈴 <select id="len"><option>2</option><option>3</option><option>4</option><option>6</option></select> 秒</label></div>
+      <div class="f"><label style="flex:1">音量 <input style="max-width:420px" type="range" id="vol" min="0" max="100"></label></div>
+      <div class="f"><button id="b1">試聽短鈴</button><button id="b2">試聽長鈴</button></div>
+    </fieldset>
+  </div>
+  <p id="note" aria-live="polite"></p>
+  <p>鍵盤：<kbd>空白鍵</kbd> 開始或暫停　<kbd>R</kbd> 歸零　<kbd>1</kbd> 短鈴　<kbd>2</kbd> 長鈴　<kbd>F</kbd> 全螢幕</p>
+</section>
+</div>
+
+<style>
+.out{min-height:36vh;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:.12em .5em;padding:16px 0;font:600 clamp(34px,7vw,84px)/1.1 "Barlow Condensed","Arial Narrow",Arial,sans-serif;text-align:center}
+.out.one{font-size:min(44vw,34vh,320px)}.out.few{font-size:clamp(64px,13vw,170px)}
+.out.none{font:700 24px/1.5 inherit;color:var(--soft)}
+.tool .big{font-size:22px;min-height:58px;padding:6px 40px}
+.tool .msg{min-height:1.6em;text-align:center;font-weight:600;color:var(--ink)}
+.tool .row{justify-content:center}
+#copytext{width:min(100%,520px)}
+</style>
+<section class="tool" id="p-seat" role="tabpanel" aria-labelledby="t-seat" hidden>
+  <h2>抽座號</h2>
+  <div class="out none" id="a-out" aria-live="polite">按「抽座號」開始</div>
+  <p class="msg" id="a-msg" aria-live="polite"></p>
+  <div class="row"><button class="big" id="a-go">抽座號</button><button id="a-add" disabled>把抽到的加入排除</button></div>
+  <div class="grid">
+    <fieldset><legend>座號範圍與數量</legend>
+      <div class="f"><label><input type="number" id="a-from" min="0" max="9999" inputmode="numeric"> 到</label><label><input type="number" id="a-to" min="0" max="9999" inputmode="numeric"> 號</label><label style="margin-left:14px">抽 <input type="number" id="a-n" min="1" max="999" inputmode="numeric"> 個</label></div>
+    </fieldset>
+    <fieldset><legend>排除號碼</legend>
+      <textarea id="a-ex" placeholder="例如：3 15 28，用空格或換行分開" aria-label="排除號碼"></textarea>
+      <div class="f"><button id="a-clr">清空排除號碼</button><span id="a-left"></span></div>
+    </fieldset>
+  </div>
+</section>
+<section class="tool" id="p-order" role="tabpanel" aria-labelledby="t-order" hidden>
+  <h2>隨機亂數</h2>
+  <div class="out none" id="b-out" aria-live="polite">按「產生順序」開始</div>
+  <p class="msg" id="b-msg" aria-live="polite"></p>
+  <div class="row"><button class="big" id="b-go">產生順序</button></div>
+  <div class="grid">
+    <fieldset><legend>號碼範圍</legend>
+      <div class="f"><label><input type="number" id="b-from" min="0" max="9999" inputmode="numeric"> 到</label><label><input type="number" id="b-to" min="0" max="9999" inputmode="numeric"> 號</label></div>
+    </fieldset>
+    <fieldset><legend>排除號碼</legend>
+      <textarea id="b-ex" placeholder="例如：2 5，用空格或換行分開" aria-label="排除號碼"></textarea>
+      <div class="f"><button id="b-clr">清空排除號碼</button><span id="b-left"></span></div>
+    </fieldset>
+    <fieldset><legend>複製結果</legend>
+      <div class="f"><label>標題 <input type="text" id="b-name" maxlength="60" placeholder="例如：206口頭發表順序"></label></div>
+      <div class="f"><input type="text" id="copytext" readonly aria-label="要複製的文字" placeholder="產生順序後，這裡會出現要複製的文字"><button id="b-copy" disabled>複製結果</button><span id="b-ok" aria-live="polite"></span></div>
+    </fieldset>
+  </div>
+</section>
+
+<script>
+{
+const $=i=>document.getElementById(i), KEY='speech-timer-v1';
+const PRE=[60,180,300,600,900],WPRE=[30,60,180],NAME='計時小工具',TPRE=[NAME,'口語發表','考試時間'];
+const cfg={total:300,ot:true,won:true,warn:60,kind:'bell',len:3,vol:80,up:false,title:''};
+try{Object.assign(cfg,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
+if(!['bell','ding','wood','qing'].includes(cfg.kind))cfg.kind='bell';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch{}};
+
+// 計時狀態：left 是暫停時的剩餘毫秒；endAt 是執行中的結束時刻
+let mode='idle',left=cfg.total*1000,span=left,endAt=0;
+const rem=()=>mode==='run'?endAt-Date.now():left;
+
+// ---- 鈴聲 ----
+let ctx,master,queue=[];const cache={};
+async function audio(){
+  if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.connect(ctx.destination)}
+  master.gain.value=cfg.vol/100;
+  if(ctx.state!=='running')await ctx.resume();
+}
+function sound(kind,dur){
+  const id=kind+dur;if(cache[id])return cache[id];
+  const r=ctx.sampleRate,tail=kind==='wood'?.7:kind==='qing'?3.8:1.2,n=Math.ceil((dur+tail)*r),out=new Float32Array(n);
+  const wood=kind==='wood',qing=kind==='qing',base=wood?185:qing?1760:kind==='bell'?1150:2090,parts=wood?[[1,1,9],[1.48,.4,14],[2.35,.4,22],[3.9,.2,45]]:qing?[[1,1,1.15],[1.0022,.55,1.2],[2.71,.5,2.4],[2.718,.25,2.5],[5.05,.22,5],[7.9,.1,11]]:[[1,1,5],[2.01,.6,6],[2.76,.7,8],[4.1,.4,12],[5.4,.3,16]],hit=new Float32Array(Math.ceil(tail*r));
+  for(let i=0;i<hit.length;i++){const t=i/r;let v=0;for(const[f,a,d]of parts)v+=a*Math.exp(-d*t)*Math.sin(6.28319*base*f*t);if(wood)v=Math.tanh(1.8*v+.25*Math.exp(-300*t)*(Math.random()*2-1));hit[i]=v*Math.min(1,t/.001)*Math.min(1,(tail-t)/.05)}
+  const gap=wood?.45:qing?.9:kind==='bell'?.055:.28;
+  for(let k=0;k*gap<dur-.01;k++){const o=Math.round(k*gap*r);for(let i=0;i<hit.length&&o+i<n;i++)out[o+i]+=hit[i]}
+  let p=0;for(const v of out)p=Math.max(p,Math.abs(v));
+  for(let i=0;i<n;i++)out[i]*=.95/p;
+  const b=ctx.createBuffer(1,n,r);b.copyToChannel(out,0);return cache[id]=b;
+}
+function ring(long,at){
+  const n=ctx.createBufferSource();n.buffer=sound(cfg.kind,long?+cfg.len:cfg.kind==='ding'||cfg.kind==='qing'?.2:.5);n.connect(master);n.start(at);
+  const q={n,at};queue.push(q);n.onended=()=>{queue=queue.filter(x=>x!==q)};
+}
+function hush(all){for(const q of queue)if(all||q.at>ctx.currentTime)try{q.n.stop()}catch{}if(all)queue=[];else queue=queue.filter(q=>q.at<=ctx.currentTime)}
+// 先把鈴聲排進音訊時鐘，切到簡報視窗、分頁退到背景時也會準時響
+function plan(){
+  if(!ctx)return;hush(false);if(mode!=='run'||cfg.up)return;
+  const r=rem()/1000,now=ctx.currentTime;
+  if(cfg.won&&cfg.warn>0&&cfg.warn<span/1000&&r>cfg.warn)ring(false,now+r-cfg.warn);
+  if(r>0)ring(true,now+r);
+}
+const fail=()=>{$('note').textContent='這個瀏覽器無法播放鈴聲，計時仍會繼續，請留意畫面顏色。'};
+const press=long=>audio().then(()=>ring(long,ctx.currentTime)).catch(fail);
+
+// ---- 操作 ----
+let lock;
+const awake=async on=>{try{if(on)lock=await navigator.wakeLock.request('screen');else{await lock?.release();lock=null}}catch{}};
+function go(){
+  if(mode==='run'){left=rem();mode='pause';if(ctx)hush(true);awake(false)}
+  else{
+    if(mode==='done')reset();
+    if(left<=0&&!cfg.ot&&!cfg.up)reset();
+    endAt=Date.now()+left;mode='run';awake(true);audio().then(plan).catch(fail);
+  }
+  draw();
+}
+function reset(){mode='idle';span=left=cfg.total*1000;if(ctx)hush(true);awake(false);draw()}
+function add(d){
+  if(cfg.up){ // 正數時直接加減已經過的時間
+    if(mode==='done')return;
+    d=Math.max(d,rem()-span);if(mode==='run')endAt-=d;else left-=d;
+    if(mode==='idle'&&left<span)mode='pause';draw();return;
+  }
+  const r=rem()+d;if(r<=0)return;
+  if(mode==='done')mode='pause';
+  if(mode==='run')endAt+=d;else left=r;
+  span=Math.max(1000,span+d);plan();draw();
+}
+const fmt=x=>{const s=Math.abs(x);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+let shown='';
+function draw(){
+  let r=rem();
+  if(mode==='run'&&r<=0&&!cfg.ot&&!cfg.up){mode='done';left=r=0;awake(false)}
+  const over=!cfg.up&&mode!=='idle'&&r<=0, warnOk=!cfg.up&&cfg.won&&cfg.warn>0&&cfg.warn*1000<span, warn=warnOk&&!over&&mode!=='idle'&&r<=cfg.warn*1000;
+  const t=cfg.up?fmt(Math.max(0,Math.floor((span-r)/1000))):over?(r<=-1000?'+':'')+fmt(Math.floor(-r/1000)):fmt(Math.ceil(r/1000));
+  if(t!==shown){shown=t;$('clock').innerHTML=[...t].map(c=>`<span${c===':'?' class="c"':''}>${c}</span>`).join('');$('clock').classList.toggle('long',t.length>4)}
+  // 配色：平常黑底；倒數進行中 #C7802D；超時 #994639 白字
+  $('stage').dataset.s=over?'over':!cfg.up&&mode!=='idle'?'down':'base';
+  const say=(over?(mode==='pause'?'時間到，已暫停':'時間到'):mode==='pause'?'已暫停':mode==='idle'?'準備開始':warn?'即將結束，請收尾':'報告中');
+  const d=cfg.up?'切換成倒數':'切換成正數';if($('dir').textContent!==d)$('dir').textContent=d;
+  if($('say').textContent!==say)$('say').textContent=say;
+  const g=mode==='run'?'暫停':mode==='pause'?'繼續':mode==='done'?'重新開始':'開始';if($('go').textContent!==g)$('go').textContent=g;
+  document.title=mode==='idle'?'FK教學工具包':t+' '+say;
+  const tb=mode==='idle'?'計時':'計時 '+t;if($('t-timer').textContent!==tb)$('t-timer').textContent=tb;
+  for(const e of[$('m'),$('s'),...$('presets').children])e.disabled=mode==='run';
+}
+function fill(){
+  $('title').value=cfg.title;
+  $('m').value=Math.floor(cfg.total/60);$('s').value=cfg.total%60;$('wm').value=Math.floor(cfg.warn/60);$('ws').value=cfg.warn%60;
+  $('ot').checked=cfg.ot;$('won').checked=cfg.won;$('kind').value=cfg.kind;$('len').value=cfg.len;$('vol').value=cfg.vol;sync();
+}
+function sync(){
+  $('name').textContent=cfg.title||NAME;
+  [...$('tpre').children].forEach((b,i)=>b.setAttribute('aria-pressed',TPRE[i]===(cfg.title||NAME)));
+  [...$('presets').children].forEach((b,i)=>b.setAttribute('aria-pressed',PRE[i]===cfg.total));
+  [...$('wpre').children].forEach((b,i)=>b.setAttribute('aria-pressed',cfg.won&&WPRE[i]===cfg.warn));
+  $('wm').disabled=$('ws').disabled=!cfg.won;
+  $('note').textContent=cfg.up?'目前是正數模式：不限時間，也不會自動響鈴。':!num('m',180)&&!num('s',59)?'報告時間不能是 0，目前沿用 '+fmt(cfg.total)+'。':cfg.won&&cfg.warn>=cfg.total?'提醒時間要比報告時間短，目前不會響短鈴。':cfg.won&&!cfg.warn?'提醒時間是 0，目前不會響短鈴。':'';
+}
+const num=(i,max)=>Math.max(0,Math.min(max,Math.floor(+$(i).value)||0));
+
+$('presets').innerHTML=PRE.map(p=>`<button data-p="${p}">${p/60}min</button>`).join('');
+$('tpre').innerHTML=TPRE.map(p=>`<button>${p}</button>`).join('');
+$('tpre').onclick=e=>{if(e.target.matches('button')){cfg.title=e.target.textContent;save();fill();draw()}};
+$('wpre').innerHTML=WPRE.map(p=>`<button data-p="${p}">${p<60?p+'s':p/60+'min'}</button>`).join('');
+$('wpre').onclick=e=>{const p=+e.target.dataset.p;if(p){cfg.warn=p;cfg.won=true;save();fill();plan();draw()}};
+$('presets').onclick=e=>{const p=+e.target.dataset.p;if(p){cfg.total=p;save();fill();reset()}};
+$('set').addEventListener('input',e=>{
+  const id=e.target.id;
+  cfg.total=num('m',180)*60+num('s',59)||cfg.total;cfg.warn=num('wm',179)*60+num('ws',59);
+  cfg.title=$('title').value.trim();cfg.ot=$('ot').checked;cfg.won=$('won').checked;cfg.kind=$('kind').value;cfg.len=+$('len').value;cfg.vol=+$('vol').value;
+  save();sync();if(master)master.gain.value=cfg.vol/100;
+  if(id==='m'||id==='s')reset();else if(id!=='vol'&&id!=='title')plan();
+  draw();
+});
+$('set').addEventListener('change',e=>{const t=e.target;if(t.type==='number')t.value=num(t.id,+t.max)});
+$('go').onclick=go;$('dir').onclick=()=>{cfg.up=!cfg.up;save();sync();plan();draw()};$('reset').onclick=reset;$('less').onclick=()=>add(-10000);$('more').onclick=()=>add(10000);
+$('b1').onclick=()=>press(false);$('b2').onclick=()=>press(true);
+const full=()=>{const p=document.fullscreenElement?document.exitFullscreen():$('stage').requestFullscreen?.();p?.catch(()=>{$('note').textContent='這裡不能開全螢幕，可以改按瀏覽器的 F11。'})};
+$('full').onclick=full;if(!$('stage').requestFullscreen)$('full').hidden=true;
+document.addEventListener('fullscreenchange',()=>{$('full').textContent=document.fullscreenElement?'離開全螢幕':'全螢幕'});
+document.addEventListener('click',e=>{if(e.detail)e.target.closest('button')?.blur()});
+document.addEventListener('keydown',e=>{
+  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.target.matches('input,select,textarea')||$('p-timer').hidden)return;
+  if(e.key===' '&&e.target.matches('button'))return;
+  const f={' ':go,r:reset,1:()=>press(false),2:()=>press(true),f:full}[e.key.toLowerCase()];
+  if(f){e.preventDefault();f()}
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode==='run'){awake(true);if(ctx&&ctx.state!=='running')audio().then(plan).catch(fail);draw()}});
+
+// ---- 分頁 ----
+const TABS=['timer','seat','order'];
+function show(t){
+  if(!TABS.includes(t))t='timer';
+  for(const x of TABS){$('p-'+x).hidden=x!==t;$('t-'+x).setAttribute('aria-selected',x===t)}
+}
+document.querySelector('nav').onclick=e=>{const t=e.target.dataset.t;if(t){show(t);try{history.replaceState(null,'','#'+t)}catch{}}};
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+
+// ---- 抽號 ----
+const K2='class-draw-v1',mem={'a-from':1,'a-to':36,'a-n':1,'b-from':1,'b-to':6,'b-name':''};
+try{Object.assign(mem,JSON.parse(localStorage.getItem(K2)||'{}'))}catch{}
+for(const i in mem)$(i).value=mem[i];
+function rnd(n){const lim=Math.floor(2**32/n)*n,u=new Uint32Array(1);do crypto.getRandomValues(u);while(u[0]>=lim);return u[0]%n}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+const nums=i=>($(i).value.normalize('NFKC').match(/\d+/g)||[]).map(Number);
+function pool(k){
+  const f=$(k+'-from').value,t=$(k+'-to').value;if(f===''||t==='')return null;
+  const x=Math.max(0,Math.min(+f,+t)),y=Math.min(9999,Math.max(+f,+t)),ex=new Set(nums(k+'-ex')),a=[];
+  for(let i=Math.ceil(x);i<=y;i++)if(!ex.has(i))a.push(i);return a;
+}
+function count(){for(const k of['a','b']){const p=pool(k);$(k+'-left').textContent=p?`可抽的號碼有 ${p.length} 個`:'請填好範圍'}}
+function paint(k,a){const o=$(k+'-out');o.className='out'+(a.length===1?' one':a.length<=6?' few':'');o.innerHTML=a.map(n=>`<span>${n}</span>`).join('')}
+let seats=[],order=[];
+$('a-go').onclick=()=>{
+  const p=pool('a'),n=Math.floor(+$('a-n').value);
+  $('a-msg').textContent=!p?'請先填好座號範圍。':n<1?'抽取數量至少要 1 個。':!p.length?'沒有可抽的號碼了，請檢查範圍或排除號碼。':n>p.length?`只剩 ${p.length} 個號碼可抽，請減少抽取數量。`:'';
+  if($('a-msg').textContent)return;
+  seats=shuffle(p).slice(0,n);paint('a',seats);$('a-add').disabled=false;
+};
+$('a-add').onclick=()=>{
+  const have=new Set(nums('a-ex')),add=seats.filter(n=>!have.has(n));
+  $('a-ex').value=[$('a-ex').value.trim(),...add].filter(x=>x!=='').join(' ');
+  $('a-msg').textContent='已加入排除，下次不會再抽到。';$('a-add').disabled=true;count();
+};
+const text=()=>{const t=$('b-name').value.trim();$('copytext').value=order.length?(t?t+'-':'')+order.join(','):'';$('b-copy').disabled=!order.length;$('b-ok').textContent=''};
+$('b-go').onclick=()=>{
+  const p=pool('b');$('b-msg').textContent=!p?'請先填好號碼範圍。':!p.length?'沒有可用的號碼，請檢查範圍或排除號碼。':'';
+  if(p?.length){order=shuffle(p);paint('b',order);text()}
+};
+$('b-copy').onclick=async()=>{
+  const c=$('copytext');let ok=false;
+  try{await navigator.clipboard.writeText(c.value);ok=true}catch{c.focus();c.select();try{ok=document.execCommand('copy')}catch{}}
+  $('b-ok').textContent=ok?'已複製':'無法自動複製，文字已選取，請按 Ctrl+C';
+};
+for(const k of['a','b'])$(k+'-clr').onclick=()=>{$(k+'-ex').value='';count()};
+for(const p of['p-seat','p-order'])$(p).addEventListener('input',e=>{
+  if(e.target.id in mem){mem[e.target.id]=e.target.value;try{localStorage.setItem(K2,JSON.stringify(mem))}catch{}}
+  if(e.target.id==='b-name')text();count();
+});
+count();show(location.hash.slice(1));
+fill();draw();const tick=setInterval(()=>{if(mode==='run')draw()},100);
+}
+</script>
+</body>
+</html>
