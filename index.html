@@ -37,6 +37,7 @@ nav button[aria-selected=true]{background:var(--ink);color:#000;border-color:var
 #stage[data-s=down]{--g:#C7802D;--t:#000}
 #stage[data-s=over]{--g:#994639;--t:#fff}
 #stage:fullscreen{min-height:100%;height:100%}
+#stage.fs{position:fixed;inset:0;z-index:9;min-height:0;overflow:auto}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 #stage h1{font-size:clamp(24px,3.2vw,40px);line-height:1.2;margin:0;flex:1;overflow-wrap:anywhere}
 button{border:2px solid transparent;background:var(--btn);color:#fff;border-radius:8px;padding:6px 16px;font-weight:700;font-size:18px}
@@ -232,8 +233,8 @@ function draw(){
   const over=!cfg.up&&mode!=='idle'&&r<=0, warnOk=!cfg.up&&cfg.won&&cfg.warn>0&&cfg.warn*1000<span, warn=warnOk&&!over&&mode!=='idle'&&r<=cfg.warn*1000;
   const t=cfg.up?fmt(Math.max(0,Math.floor((span-r)/1000))):over?(r<=-1000?'+':'')+fmt(Math.floor(-r/1000)):fmt(Math.ceil(r/1000));
   if(t!==shown){shown=t;$('clock').innerHTML=[...t].map(c=>`<span${c===':'?' class="c"':''}>${c}</span>`).join('');$('clock').classList.toggle('long',t.length>4)}
-  // 配色：平常黑底；倒數進行中 #C7802D；超時 #994639 白字
-  $('stage').dataset.s=over?'over':!cfg.up&&mode!=='idle'?'down':'base';
+  // 配色：平常黑底；倒數進行中 #C7802D（關掉提醒短鈴時維持黑底）；超時 #994639 白字
+  $('stage').dataset.s=over?'over':!cfg.up&&cfg.won&&mode!=='idle'?'down':'base';
   const say=(over?(mode==='pause'?'時間到，已暫停':'時間到'):mode==='pause'?'已暫停':mode==='idle'?'準備開始':warn?'即將結束，請收尾':'報告中');
   const d=cfg.up?'切換成倒數':'切換成正數';if($('dir').textContent!==d)$('dir').textContent=d;
   if($('say').textContent!==say)$('say').textContent=say;
@@ -274,9 +275,21 @@ $('set').addEventListener('input',e=>{
 $('set').addEventListener('change',e=>{const t=e.target;if(t.type==='number')t.value=num(t.id,+t.max)});
 $('go').onclick=go;$('dir').onclick=()=>{cfg.up=!cfg.up;save();sync();plan();draw()};$('reset').onclick=reset;$('less').onclick=()=>add(-10000);$('more').onclick=()=>add(10000);
 $('b1').onclick=()=>press(false);$('b2').onclick=()=>press(true);
-const full=()=>{const p=document.fullscreenElement?document.exitFullscreen():$('stage').requestFullscreen?.();p?.catch(()=>{$('note').textContent='這裡不能開全螢幕，可以改按瀏覽器的 F11。'})};
-$('full').onclick=full;if(!$('stage').requestFullscreen)$('full').hidden=true;
-document.addEventListener('fullscreenchange',()=>{$('full').textContent=document.fullscreenElement?'離開全螢幕':'全螢幕'});
+// 全螢幕：瀏覽器不支援或不允許時，改用填滿整個網頁的方式，按鈕一律保留
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+const fsLabel=()=>{$('full').textContent=fsEl()||$('stage').classList.contains('fs')?'離開全螢幕':'全螢幕'};
+const fill2=on=>{$('stage').classList.toggle('fs',on);fsLabel()};
+async function full(){
+  const st=$('stage');
+  if(st.classList.contains('fs'))return fill2(false);
+  if(fsEl())return (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+  const req=st.requestFullscreen||st.webkitRequestFullscreen;
+  if(!req)return fill2(true);
+  try{await req.call(st)}catch{fill2(true)}
+}
+$('full').onclick=full;
+for(const e of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(e,fsLabel);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')fill2(false)});
 document.addEventListener('click',e=>{if(e.detail)e.target.closest('button')?.blur()});
 document.addEventListener('keydown',e=>{
   if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.target.matches('input,select,textarea')||$('p-timer').hidden)return;
