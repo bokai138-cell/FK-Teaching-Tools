@@ -170,7 +170,20 @@ const rem=()=>mode==='run'?endAt-Date.now():left;
 
 // ---- 鈴聲 ----
 let ctx,master,queue=[];const cache={};
+// 讓鈴聲走「媒體音量」：iPhone／iPad 預設會跟著靜音鍵，這裡改成像播放音樂一樣
+let silent;
+function asMedia(){
+  if(navigator.audioSession){try{navigator.audioSession.type='playback'}catch{}return}
+  if(silent||!(/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)))return;
+  // 舊版 iOS：循環播放一段無聲音檔，把網頁切到媒體播放模式
+  const n=4000,b=new DataView(new ArrayBuffer(44+n)),w=(o,t)=>[...t].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF');b.setUint32(4,36+n,true);w(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);
+  b.setUint32(24,8000,true);b.setUint32(28,8000,true);b.setUint16(32,1,true);b.setUint16(34,8,true);w(36,'data');b.setUint32(40,n,true);
+  for(let i=0;i<n;i++)b.setUint8(44+i,128);
+  silent=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));silent.loop=true;silent.play().catch(()=>{silent=null});
+}
 async function audio(){
+  asMedia();
   if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.connect(ctx.destination)}
   master.gain.value=cfg.vol/100;
   if(ctx.state!=='running')await ctx.resume();
@@ -233,8 +246,8 @@ function draw(){
   const over=!cfg.up&&mode!=='idle'&&r<=0, warnOk=!cfg.up&&cfg.won&&cfg.warn>0&&cfg.warn*1000<span, warn=warnOk&&!over&&mode!=='idle'&&r<=cfg.warn*1000;
   const t=cfg.up?fmt(Math.max(0,Math.floor((span-r)/1000))):over?(r<=-1000?'+':'')+fmt(Math.floor(-r/1000)):fmt(Math.ceil(r/1000));
   if(t!==shown){shown=t;$('clock').innerHTML=[...t].map(c=>`<span${c===':'?' class="c"':''}>${c}</span>`).join('');$('clock').classList.toggle('long',t.length>4)}
-  // 配色：平常黑底；倒數進行中 #C7802D（關掉提醒短鈴時維持黑底）；超時 #994639 白字
-  $('stage').dataset.s=over?'over':!cfg.up&&cfg.won&&mode!=='idle'?'down':'base';
+  // 配色：平常與倒數都是黑底金字；進入提醒時間範圍 #C7802D；超時 #994639 白字
+  $('stage').dataset.s=over?'over':warn?'down':'base';
   const say=(over?(mode==='pause'?'時間到，已暫停':'時間到'):mode==='pause'?'已暫停':mode==='idle'?'準備開始':warn?'即將結束，請收尾':'報告中');
   const d=cfg.up?'切換成倒數':'切換成正數';if($('dir').textContent!==d)$('dir').textContent=d;
   if($('say').textContent!==say)$('say').textContent=say;
