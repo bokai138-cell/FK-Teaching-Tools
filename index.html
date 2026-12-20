@@ -85,8 +85,8 @@ label{white-space:nowrap;display:inline-flex;gap:8px;align-items:center}
 kbd{font:600 15px/1 inherit;border:1px solid var(--line);border-radius:4px;padding:2px 8px;color:var(--ink)}
 </style>
 <section id="set">
-  <h2>調整標題、時間與鈴聲</h2>
-  <p>改了就會記在這台裝置的瀏覽器，下次打開直接用。</p>
+  <h2>功能調整區</h2>
+  <div class="f" style="margin-top:8px"><button id="keep" aria-pressed="false">記憶模式：關</button><p id="keepmsg" aria-live="polite"></p></div>
   <div class="grid">
     <fieldset><legend>標題</legend>
       <div class="f"><input type="text" id="title" maxlength="40" aria-label="標題" placeholder="計時小工具"><div class="f pre" id="tpre" role="group" aria-label="預設標題"></div></div>
@@ -130,7 +130,7 @@ kbd{font:600 15px/1 inherit;border:1px solid var(--line);border-radius:4px;paddi
       <div class="f"><label><input type="number" id="a-from" min="0" max="9999" inputmode="numeric"> 到</label><label><input type="number" id="a-to" min="0" max="9999" inputmode="numeric"> 號</label><label style="margin-left:14px">抽 <input type="number" id="a-n" min="1" max="999" inputmode="numeric"> 個</label></div>
     </fieldset>
     <fieldset><legend>排除號碼</legend>
-      <textarea id="a-ex" placeholder="例如：3 15 28，用空格或換行分開" aria-label="排除號碼"></textarea>
+      <textarea autocomplete="off" id="a-ex" placeholder="例如：3 15 28，用空格或換行分開" aria-label="排除號碼"></textarea>
       <div class="f"><button id="a-clr">清空排除號碼</button><span id="a-left"></span></div>
     </fieldset>
   </div>
@@ -145,7 +145,7 @@ kbd{font:600 15px/1 inherit;border:1px solid var(--line);border-radius:4px;paddi
       <div class="f"><label><input type="number" id="b-from" min="0" max="9999" inputmode="numeric"> 到</label><label><input type="number" id="b-to" min="0" max="9999" inputmode="numeric"> 號</label></div>
     </fieldset>
     <fieldset><legend>排除號碼</legend>
-      <textarea id="b-ex" placeholder="例如：2 5，用空格或換行分開" aria-label="排除號碼"></textarea>
+      <textarea autocomplete="off" id="b-ex" placeholder="例如：2 5，用空格或換行分開" aria-label="排除號碼"></textarea>
       <div class="f"><button id="b-clr">清空排除號碼</button><span id="b-left"></span></div>
     </fieldset>
     <fieldset><legend>複製結果</legend>
@@ -157,12 +157,19 @@ kbd{font:600 15px/1 inherit;border:1px solid var(--line);border-radius:4px;paddi
 
 <script>
 {
-const $=i=>document.getElementById(i), KEY='speech-timer-v1';
+const $=i=>document.getElementById(i), KEY='fk-memory-v1';
 const PRE=[60,180,300,600,900],WPRE=[30,60,180],NAME='計時小工具',TPRE=[NAME,'口語發表','考試時間'];
 const cfg={total:300,ot:true,won:true,warn:60,kind:'bell',len:3,vol:80,up:false,title:''};
-try{Object.assign(cfg,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
+// 記憶模式：關閉時不存任何設定，重新載入就回到預設；開啟時存三個工具的設定
+const mem={'a-from':1,'a-to':36,'a-n':1,'b-from':1,'b-to':6,'b-name':''};
+let keep=false;
+try{
+  for(const k of['speech-timer-v1','class-draw-v1'])localStorage.removeItem(k); // 清掉舊版自動記住的設定
+  const d=JSON.parse(localStorage.getItem(KEY)||'null');
+  if(d){keep=true;Object.assign(cfg,d.cfg);Object.assign(mem,d.mem)}
+}catch{}
 if(!['bell','ding','wood','qing'].includes(cfg.kind))cfg.kind='bell';
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch{}};
+const save=()=>{if(!keep)return true;try{localStorage.setItem(KEY,JSON.stringify({cfg,mem}));return true}catch{return false}};
 
 // 計時狀態：left 是暫停時的剩餘毫秒；endAt 是執行中的結束時刻
 let mode='idle',left=cfg.total*1000,span=left,endAt=0;
@@ -286,6 +293,17 @@ $('set').addEventListener('input',e=>{
   draw();
 });
 $('set').addEventListener('change',e=>{const t=e.target;if(t.type==='number')t.value=num(t.id,+t.max)});
+const keepUI=()=>{
+  $('keep').textContent='記憶模式：'+(keep?'開':'關');$('keep').setAttribute('aria-pressed',keep);
+  $('keepmsg').textContent=keep?'三個工具的設定會記在這台裝置，下次打開直接用。':'重新載入後會回到預設狀態。';
+};
+$('keep').onclick=()=>{
+  keep=!keep;
+  if(!keep)try{localStorage.removeItem(KEY)}catch{}
+  const ok=save();if(!ok)keep=false;keepUI();
+  if(!ok)$('keepmsg').textContent='這個瀏覽器不允許儲存，無法開啟記憶模式。';
+};
+keepUI();
 $('go').onclick=go;$('dir').onclick=()=>{cfg.up=!cfg.up;save();sync();plan();draw()};$('reset').onclick=reset;$('less').onclick=()=>add(-10000);$('more').onclick=()=>add(10000);
 $('b1').onclick=()=>press(false);$('b2').onclick=()=>press(true);
 // 全螢幕：瀏覽器不支援或不允許時，改用填滿整個網頁的方式，按鈕一律保留
@@ -322,8 +340,6 @@ document.querySelector('nav').onclick=e=>{const t=e.target.dataset.t;if(t){show(
 addEventListener('hashchange',()=>show(location.hash.slice(1)));
 
 // ---- 抽號 ----
-const K2='class-draw-v1',mem={'a-from':1,'a-to':36,'a-n':1,'b-from':1,'b-to':6,'b-name':''};
-try{Object.assign(mem,JSON.parse(localStorage.getItem(K2)||'{}'))}catch{}
 for(const i in mem)$(i).value=mem[i];
 function rnd(n){const lim=Math.floor(2**32/n)*n,u=new Uint32Array(1);do crypto.getRandomValues(u);while(u[0]>=lim);return u[0]%n}
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -359,7 +375,7 @@ $('b-copy').onclick=async()=>{
 };
 for(const k of['a','b'])$(k+'-clr').onclick=()=>{$(k+'-ex').value='';count()};
 for(const p of['p-seat','p-order'])$(p).addEventListener('input',e=>{
-  if(e.target.id in mem){mem[e.target.id]=e.target.value;try{localStorage.setItem(K2,JSON.stringify(mem))}catch{}}
+  if(e.target.id in mem){mem[e.target.id]=e.target.value;save()}
   if(e.target.id==='b-name')text();count();
 });
 count();show(location.hash.slice(1));
